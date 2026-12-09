@@ -56,7 +56,7 @@ class CarLibraryTest {
     @Test
     fun tappingASongQueuesItsListFromThere() = runBlocking {
         val tapped = car.children(CarLibrary.LIKED, null)[1]
-        val queue = car.resolve(listOf(tapped), 0, 0L)
+        val queue = car.resolve(listOf(tapped), 0, 0L)!!
         assertEquals(songs.map { it.videoId }, queue.mediaItems.map { it.mediaId })
         assertEquals(1, queue.startIndex)
         // Plain queue items, as the app's own player builds them.
@@ -67,7 +67,7 @@ class CarLibraryTest {
     fun appItemsPassThroughWithTheirUri() = runBlocking {
         val fromApp = MediaItem.Builder().setMediaId(songs[0].videoId)
             .setMediaMetadata(MediaMetadata.Builder().setTitle("First").build()).build()
-        val queue = car.resolve(listOf(fromApp, fromApp), 1, 5_000L)
+        val queue = car.resolve(listOf(fromApp, fromApp), 1, 5_000L)!!
         assertEquals(listOf(songs[0].videoId, songs[0].videoId), queue.mediaItems.map { it.mediaId })
         assertEquals(1, queue.startIndex)
         assertEquals(5_000L, queue.startPositionMs)
@@ -79,7 +79,7 @@ class CarLibraryTest {
         val spoken = MediaItem.Builder()
             .setRequestMetadata(MediaItem.RequestMetadata.Builder().setSearchQuery("").build())
             .build()
-        val queue = car.resolve(listOf(spoken), 0, 0L)
+        val queue = car.resolve(listOf(spoken), 0, 0L)!!
         assertEquals(songs.map { it.videoId }.toSet(), queue.mediaItems.map { it.mediaId }.toSet())
     }
 }

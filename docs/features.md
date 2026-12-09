@@ -160,12 +160,14 @@ Everything OpenTune does, in detail. The short version is in the [README](../REA
 - **Home-screen widget.** Cover, title and artist, with previous,
   play/pause, next and like. Play on the widget, or on a Bluetooth headset,
   starts the saved queue even after the app was closed.
-- **Like and shuffle in the notification.** Both sit in the media
+- **Like, shuffle and repeat in the notification.** All three sit in the media
   notification's extra buttons and in Android Auto, and stay in step with the
-  app.
+  app: one repeat state, moved off, on for the queue, then on for the song.
 - **Android Auto.** Browse Home, Recent and Library (Liked, Downloads,
   playlists, radio stations) on the car screen, search by typing or voice ("play … on
-  OpenTune"), and tap a song to play its list from there. Sideloaded
+  OpenTune"), and tap a song to play its list from there. A spoken request
+  plays the song it names; naming an album, artist or playlist plays that
+  page, and a request nothing is found for leaves what is playing alone. Sideloaded
   builds show up in Android Auto once "Unknown sources" is turned on in
   Android Auto's developer settings.
 - **Android TV.** A separate TV app (`tv/`) with Home, Explore, Library

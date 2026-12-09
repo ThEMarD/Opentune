@@ -93,18 +93,42 @@ class CarLibrary(private val context: Context) {
     }
 
     suspend fun search(query: String, browser: MediaSession.ControllerInfo): List<MediaItem> {
-        val results = MusicRepository.search(query, SearchFilter.ALL)
-        val tracks = results.mapNotNull(::songOf)
+        val text = query.trim()
+        if (text.isEmpty()) return emptyList()
+        // The phone's own songs lead, and answer on their own when YouTube can't be reached.
+        val found = runCatching { MusicRepository.search(text, SearchFilter.ALL) }.getOrDefault(emptyList())
+        val tracks = (ownSongs(text) + found.mapNotNull(::songOf)).distinctBy { it.videoId }
         listed[SEARCH] = tracks
-        val items = results.mapNotNull { result ->
-            when (result) {
-                is SearchResult.TopTrack -> song(SEARCH, result.song)
-                is SearchResult.Track -> song(SEARCH, result.song)
-                is SearchResult.Browse -> browseFolder(result.item.browseId, result.item.title, result.item.subtitle, result.item.thumbnailUrl, null)
-            }
-        }.take(MAX_SONGS)
+        // Songs first: a typed or spoken request usually names one.
+        val items = (
+            tracks.map { song(SEARCH, it) } +
+                found.filterIsInstance<SearchResult.Browse>().mapNotNull { result ->
+                    browseFolder(result.item.browseId, result.item.title, result.item.subtitle, result.item.thumbnailUrl, null)
+                }
+            ).take(MAX_SONGS)
         grantArtwork(items, browser)
         return items
+    }
+
+    /** Liked songs, the songs in your playlists and downloads with every word of [query] in them. */
+    private fun ownSongs(query: String): List<Song> {
+        val words = query.lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        if (words.isEmpty()) return emptyList()
+        val start = query.lowercase()
+        val all = LibraryStore.liked.value.map { it.toSong() } +
+            LibraryStore.playlists.value.flatMap { p -> p.songs.map { it.toSong() } } +
+            Downloads.doneNow().map { it.song.toSong() }
+        return all.distinctBy { it.videoId }
+            .filter { song -> "${song.title} ${song.artist} ${song.albumName.orEmpty()}".lowercase().let { text -> words.all { it in text } } }
+            .sortedBy { song ->
+                val title = song.title.lowercase()
+                when {
+                    title == start -> 0
+                    title.startsWith(start) -> 1
+                    else -> 2
+                }
+            }
+            .take(MAX_SONGS)
     }
 
     /**
@@ -112,7 +136,7 @@ class CarLibrary(private val context: Context) {
      * brings its list with it; a spoken request ("play … on OpenTune")
      * plays the best match, and autoplay carries on after it.
      */
-    suspend fun resolve(items: List<MediaItem>, startIndex: Int, startPositionMs: Long): MediaSession.MediaItemsWithStartPosition {
+    suspend fun resolve(items: List<MediaItem>, startIndex: Int, startPositionMs: Long): MediaSession.MediaItemsWithStartPosition? {
         val single = items.singleOrNull()
         if (single != null) {
             val query = single.requestMetadata.searchQuery
@@ -146,17 +170,35 @@ class CarLibrary(private val context: Context) {
         return song.toMediaItem()
     }
 
-    private suspend fun voice(query: String): MediaSession.MediaItemsWithStartPosition {
-        val songs = if (query.isBlank()) {
-            // "Play music": what was played lately, or the liked songs.
-            History.recents(History.records.value, MAX_SONGS).ifEmpty { LibraryStore.liked.value.map { it.toSong() } }.shuffled()
-        } else {
-            // The mixed search leads with YouTube's best match; songs only if it has none.
-            MusicRepository.search(query, SearchFilter.ALL).firstNotNullOfOrNull(::songOf)?.let(::listOf)
-                ?: MusicRepository.search(query, SearchFilter.SONGS).mapNotNull(::songOf).take(1)
+    /**
+     * A spoken request as the queue to play: the song it names, the page it names, or what was
+     * played lately for "play music". Null when the search finds nothing for it, so what is
+     * playing stays rather than the request stopping the music.
+     */
+    private suspend fun voice(query: String): MediaSession.MediaItemsWithStartPosition? {
+        val songs = when (val request = Spoken.read(query)) {
+            Spoken.Anything ->
+                // "Play music": what was played lately, or the liked songs.
+                History.recents(History.records.value, MAX_SONGS).ifEmpty { LibraryStore.liked.value.map { it.toSong() } }.shuffled()
+            is Spoken.Page -> pageSongs(request.filter, request.name)
+            is Spoken.Song -> runCatching { MusicRepository.search(request.words, SearchFilter.ALL) }
+                .getOrDefault(emptyList())
+                .let { found -> listOfNotNull(Spoken.match(found, request.words)) }
         }
-        Log.d(TAG, "voice request \"$query\": ${songs.size} song(s)")
+        // The count only: the Assistant's words are the person's, and the log is theirs to share.
+        Log.d(TAG, "voice request: ${songs.size} song(s)")
+        if (songs.isEmpty()) return null
         return MediaSession.MediaItemsWithStartPosition(songs.map { it.toMediaItem() }, 0, 0L)
+    }
+
+    /** The songs of the album, artist or playlist [name] names; empty when no such page is found. */
+    private suspend fun pageSongs(filter: SearchFilter, name: String): List<Song> {
+        val page = runCatching { MusicRepository.search(name, filter) }.getOrDefault(emptyList())
+            .filterIsInstance<SearchResult.Browse>().firstOrNull()?.item ?: return emptyList()
+        val folder = browseFolder(page.browseId, page.title, page.subtitle, page.thumbnailUrl, null)
+        // Its children are read as the app reads any page, which keeps its songs in `listed`.
+        children(folder.mediaId, null)
+        return listed[folder.mediaId].orEmpty()
     }
 
     private suspend fun homeItems(): List<MediaItem> {

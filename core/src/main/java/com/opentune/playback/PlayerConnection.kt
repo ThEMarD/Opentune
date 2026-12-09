@@ -847,14 +847,10 @@ class PlayerConnection(private val context: Context) {
         controller?.repeatMode = mode
     }
 
-    /** Off, then repeat the whole queue, then repeat the current track. */
+    /** Off, then repeat the whole queue, then repeat the current track ([RepeatOrder]). */
     fun cycleRepeatMode() {
         val controller = controller ?: return
-        controller.repeatMode = when (controller.repeatMode) {
-            Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
-            Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
-            else -> Player.REPEAT_MODE_OFF
-        }
+        controller.repeatMode = RepeatOrder.next(controller.repeatMode)
     }
 
     /** Queues [song] right after the current track. */

@@ -524,14 +524,34 @@ fun AppRoot(vm: PlayerViewModel) {
             }
             is LinkTarget.PlaySearch -> {
                 vm.player.connected.first { it }
-                if (link.query.isBlank()) {
-                    val recent = com.opentune.data.history.History.recents(com.opentune.data.history.History.records.value, 50)
-                    if (recent.isNotEmpty()) vm.playAll(recent, 0, true, "Recently played")
-                } else {
-                    // YouTube's best match leads the mixed search; autoplay follows it with radio.
-                    val match = runCatching { MusicRepository.search(link.query, SearchFilter.ALL) }.getOrDefault(emptyList())
-                        .firstNotNullOfOrNull { (it as? SearchResult.TopTrack)?.song ?: (it as? SearchResult.Track)?.song }
-                    if (match != null) vm.play(match, link.query) else com.opentune.data.Pills.error(com.opentune.i18n.Tr.f("Nothing found for \"{0}\"", link.query))
+                // The words name a song, an album, an artist or a playlist; see Spoken.
+                val nothing = com.opentune.data.Pills.error(com.opentune.i18n.Tr.f("Nothing found for \"{0}\"", link.query))
+                when (val request = com.opentune.playback.Spoken.read(link.query)) {
+                    com.opentune.playback.Spoken.Anything -> {
+                        val recent = com.opentune.data.history.History.recents(com.opentune.data.history.History.records.value, 50)
+                        if (recent.isNotEmpty()) vm.playAll(recent, 0, true, "Recently played")
+                    }
+                    is com.opentune.playback.Spoken.Page -> {
+                        // An album, artist or playlist named out loud plays as its page.
+                        val page = runCatching { MusicRepository.search(request.name, request.filter) }.getOrDefault(emptyList())
+                            .filterIsInstance<SearchResult.Browse>().firstOrNull()?.item
+                        val songs = page?.let { found ->
+                            runCatching {
+                                if (MusicRepository.typeOf(found.browseId) == com.opentune.data.model.BrowseType.ARTIST) {
+                                    MusicRepository.artist(found.browseId).songs
+                                } else {
+                                    MusicRepository.collection(found.browseId).songs
+                                }
+                            }.getOrDefault(emptyList())
+                        }.orEmpty()
+                        if (songs.isNotEmpty()) vm.playAll(songs, 0, false, page?.title ?: request.name) else nothing
+                    }
+                    is com.opentune.playback.Spoken.Song -> {
+                        // The song the words name, not the search's first result; autoplay follows it.
+                        val found = runCatching { MusicRepository.search(request.words, SearchFilter.ALL) }.getOrDefault(emptyList())
+                        val match = com.opentune.playback.Spoken.match(found, request.words)
+                        if (match != null) vm.play(match, link.query) else nothing
+                    }
                 }
             }
             null -> return@LaunchedEffect
