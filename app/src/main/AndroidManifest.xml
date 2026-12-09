@@ -162,7 +162,7 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="justshivv.github.io" android:pathPrefix="/Opentune/together/" />
             </intent-filter>
-            <!-- "Play … on OpenTune" from the Assistant. -->
+            <!-- "Play … on NepTune" from the Assistant, outside a car. -->
             <intent-filter>
                 <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -242,10 +242,14 @@
         </activity-alias>
 
 
+        <!-- The name the car screen and the Assistant show for this app. Spelled out
+             here as well as on <application>, so it stays NepTune whatever label a
+             launcher entry resolves to. -->
         <service
             android:name=".playback.PlaybackService"
             android:foregroundServiceType="mediaPlayback"
-            android:exported="true">
+            android:exported="true"
+            android:label="@string/app_name">
             <intent-filter>
                 <action android:name="androidx.media3.session.MediaSessionService" />
                 <!-- A media library: Android Auto and other media browsers can
@@ -274,7 +278,7 @@
                 android:resource="@xml/share_paths" />
         </provider>
 
-        <!-- Shows OpenTune as a media app in Android Auto. -->
+        <!-- Shows NepTune as a media app in Android Auto. -->
         <meta-data
             android:name="com.google.android.gms.car.application"
             android:resource="@xml/automotive_app_desc" />

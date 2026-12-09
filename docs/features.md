@@ -165,9 +165,10 @@ Everything OpenTune does, in detail. The short version is in the [README](../REA
   app: one repeat state, moved off, on for the queue, then on for the song.
 - **Android Auto.** Browse Home, Recent and Library (Liked, Downloads,
   playlists, radio stations) on the car screen, search by typing or voice ("play … on
-  OpenTune"), and tap a song to play its list from there. A spoken request
+  NepTune"), and tap a song to play its list from there. A spoken request
   plays the song it names; naming an album, artist or playlist plays that
-  page, and a request nothing is found for leaves what is playing alone. Sideloaded
+  page, and a request nothing is found for leaves what is playing alone. The
+  Assistant reaches the same reader, on the phone and in the car. Sideloaded
   builds show up in Android Auto once "Unknown sources" is turned on in
   Android Auto's developer settings.
 - **Android TV.** A separate TV app (`tv/`) with Home, Explore, Library

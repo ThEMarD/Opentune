@@ -127,7 +127,7 @@ object Links {
             ACTION_SEARCH -> { _incoming.value = LinkTarget.Search; return }
         }
         if (intent.action == MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) {
-            _incoming.value = LinkTarget.PlaySearch(intent.getStringExtra(SearchManager.QUERY).orEmpty())
+            _incoming.value = LinkTarget.PlaySearch(spokenQuery(intent))
             return
         }
         val text = when (intent.action) {
@@ -136,6 +136,26 @@ object Links {
             else -> null
         }
         open(text)
+    }
+
+    /** The extra some Android versions put the Assistant's words in. */
+    private const val USER_QUERY = "android.intent.extra.USER_QUERY"
+
+    /**
+     * The words of "play … on NepTune". The Assistant puts them in the query extra latest
+     * Android versions, in the user query extra on others, and on some only names what it
+     * found, as a title, an artist or an album: all of those read as the request.
+     */
+    private fun spokenQuery(intent: Intent): String {
+        intent.getStringExtra(SearchManager.QUERY)?.takeIf { it.isNotBlank() }?.let { return it.trim() }
+        intent.getStringExtra(USER_QUERY)?.takeIf { it.isNotBlank() }?.let { return it.trim() }
+        return listOf(
+            "android.media.metadata.TITLE",
+            "android.media.metadata.ARTIST",
+            "android.media.metadata.ALBUM",
+        ).mapNotNull { key -> intent.getStringExtra(key)?.takeIf { it.isNotBlank() } }
+            .distinct()
+            .joinToString(" ")
     }
 
     /** What [text] links to, if the app can open it: the same links it takes when shared in. */
