@@ -29,6 +29,83 @@ class SpokenTest {
     }
 
     @Test
+    fun frenchWordsNameThesameSong() {
+        // The app in French, and the Assistant saying "joue": the verb is not part of the title.
+        val request = Spoken.read("joue Bohemian Rhapsody", "fr") as Spoken.Song
+        assertEquals("Bohemian Rhapsody", request.words)
+        assertEquals("Bohemian Rhapsody", request.title)
+        val found = listOf(
+            track("other", "Bohemian Like You", "The Dandy Warhols"),
+            track("real", "Bohemian Rhapsody", "Queen"),
+        )
+        assertEquals("real", Spoken.match(found, request.words)?.videoId)
+    }
+
+    @Test
+    fun frenchWordsNameAPageAndAskForAnything() {
+        val album = Spoken.read("joue l'album Abbey Road", "fr") as Spoken.Page
+        assertEquals(SearchFilter.ALBUMS, album.filter)
+        assertEquals("Abbey Road", album.name)
+
+        assertEquals(Spoken.Anything, Spoken.read("joue de la musique", "fr"))
+    }
+
+    /** One language of the table, as a person says it: a song, then an album, a playlist and an artist. */
+    private data class Said(
+        val tag: String,
+        val song: String,
+        val album: String,
+        val playlist: String,
+        val artist: String,
+    )
+
+    /** Every language in Spoken's table, in its own words. */
+    private val SAID = listOf(
+        Said("fr", "joue Bohemian Rhapsody", "joue l'album Abbey Road", "joue la playlist Chill", "joue l'artiste Queen"),
+        Said("es", "pon Bohemian Rhapsody", "pon el álbum Abbey Road", "pon la playlist Chill", "pon el artista Queen"),
+        Said("de", "spiele Bohemian Rhapsody", "spiele das Album Abbey Road", "spiele die Playlist Chill", "spiele den Künstler Queen"),
+        Said("it", "riproduci Bohemian Rhapsody", "riproduci l'album Abbey Road", "riproduci la playlist Chill", "riproduci l'artista Queen"),
+        Said("pt", "toca Bohemian Rhapsody", "toca o álbum Abbey Road", "toca a playlist Chill", "toca o artista Queen"),
+        Said("nl", "speel Bohemian Rhapsody", "speel het album Abbey Road", "speel de playlist Chill", "speel de artiest Queen"),
+        Said("sv", "spela Bohemian Rhapsody", "spela albumet Abbey Road", "spela spellistan Chill", "spela artisten Queen"),
+        Said("pl", "zagraj Bohemian Rhapsody", "zagraj album Abbey Road", "zagraj playlistę Chill", "zagraj wykonawcę Queen"),
+        Said("cs", "přehraj Bohemian Rhapsody", "přehraj album Abbey Road", "přehraj playlist Chill", "přehraj interpreta Queen"),
+        Said("ro", "redă Bohemian Rhapsody", "redă albumul Abbey Road", "redă playlistul Chill", "redă artistul Queen"),
+        Said("ru", "включи Bohemian Rhapsody", "включи альбом Abbey Road", "включи плейлист Chill", "включи исполнителя Queen"),
+        Said("uk", "увімкни Bohemian Rhapsody", "увімкни альбом Abbey Road", "увімкни плейлист Chill", "увімкни виконавця Queen"),
+        // The verb last, as Hindi says it.
+        Said("hi", "Bohemian Rhapsody चलाओ", "एल्बम Abbey Road चलाओ", "प्लेलिस्ट Chill चलाओ", "कलाकार Queen चलाओ"),
+    )
+
+    @Test
+    fun everyLanguageInTheTableReadsItsOwnWords() {
+        for (said in SAID) {
+            val song = Spoken.read(said.song, said.tag)
+            assertTrue(said.tag + ": " + said.song + " read as " + song, song is Spoken.Song)
+            assertEquals(said.tag, "Bohemian Rhapsody", (song as Spoken.Song).title)
+            // An album, a playlist and an artist each name their own page.
+            val pages = listOf(
+                Triple(said.album, SearchFilter.ALBUMS, "Abbey Road"),
+                Triple(said.playlist, SearchFilter.PLAYLISTS, "Chill"),
+                Triple(said.artist, SearchFilter.ARTISTS, "Queen"),
+            )
+            for ((words, filter, name) in pages) {
+                val page = Spoken.read(words, said.tag)
+                assertTrue(said.tag + ": " + words + " read as " + page, page is Spoken.Page)
+                assertEquals(said.tag + ": " + words, name, (page as Spoken.Page).name)
+                assertEquals(said.tag + ": " + words, filter, page.filter)
+            }
+        }
+    }
+
+    @Test
+    fun aLanguageWithNoWordsReadsEnglish() {
+        val request = Spoken.read("joue Bohemian Rhapsody", "ja") as Spoken.Song
+        assertEquals("joue Bohemian Rhapsody", request.title)
+        assertEquals(Spoken.Anything, Spoken.read("play music", "ja"))
+    }
+
+    @Test
     fun oneWordTitlesAreNotSplitAtBy() {
         // "Stand by Me" is a title, not a song by "Me".
         val request = Spoken.read("play Stand by Me") as Spoken.Song
